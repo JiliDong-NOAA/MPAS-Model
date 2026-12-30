@@ -6094,6 +6094,7 @@ module atm_time_integration
       real (kind=RKIND), pointer :: config_len_disp
       real (kind=RKIND), pointer :: config_h_mom_eddy_visc2, config_v_mom_eddy_visc2
       real (kind=RKIND), pointer :: config_h_theta_eddy_visc2, config_v_theta_eddy_visc2
+      real (kind=RKIND), pointer :: dt_transport, config_w_damp_critical_cfl, config_w_damp_rate
 
       real (kind=RKIND), pointer :: config_mpas_cam_coef
       logical, pointer :: config_rayleigh_damp_u
@@ -6130,6 +6131,10 @@ module atm_time_integration
       call mpas_pool_get_config(configs, 'config_rayleigh_damp_u_timescale_days', config_rayleigh_damp_u_timescale_days)
       call mpas_pool_get_config(configs, 'config_number_rayleigh_damp_u_levels', config_number_rayleigh_damp_u_levels)
       call mpas_pool_get_config(configs, 'config_number_cam_damping_levels', config_number_cam_damping_levels)
+
+      call mpas_pool_get_config(configs, 'config_w_damp_critical_cfl', config_w_damp_critical_cfl)
+      call mpas_pool_get_config(configs, 'config_w_damp_rate', config_w_damp_rate)
+      call mpas_pool_get_config(configs, 'config_dt', dt_transport)
 
       call mpas_pool_get_array(state, 'rho_zz', rho_zz, 2)
       call mpas_pool_get_array(state, 'u', u, 2)
@@ -6295,6 +6300,7 @@ module atm_time_integration
          config_number_rayleigh_damp_u_levels, config_number_cam_damping_levels, &
          config_surface_heat_flux, config_surface_moisture_flux, config_surface_drag_coefficient, &
          rthdynten, ustm, hfx, qfx, &
+         dt_transport, config_w_damp_critical_cfl, config_w_damp_rate, &
          cellStart, cellEnd, vertexStart, vertexEnd, edgeStart, edgeEnd, &
          cellSolveStart, cellSolveEnd, vertexSolveStart, vertexSolveEnd, edgeSolveStart, edgeSolveEnd)
 
@@ -6330,6 +6336,7 @@ module atm_time_integration
       config_number_rayleigh_damp_u_levels, config_number_cam_damping_levels, &
       config_surface_heat_flux, config_surface_moisture_flux, config_surface_drag_coefficient, &
       rthdynten, ustm, hfx, qfx, &
+      dt_transport, config_w_damp_critical_cfl, config_w_damp_rate, &
       cellStart, cellEnd, vertexStart, vertexEnd, edgeStart, edgeEnd, &
       cellSolveStart, cellSolveEnd, vertexSolveStart, vertexSolveEnd, edgeSolveStart, edgeSolveEnd)
 
@@ -6470,6 +6477,7 @@ module atm_time_integration
       integer, intent(in) :: cellStart, cellEnd, vertexStart, vertexEnd, edgeStart, edgeEnd
       integer, intent(in) :: cellSolveStart, cellSolveEnd, vertexSolveStart, vertexSolveEnd, edgeSolveStart, edgeSolveEnd
 
+      real (kind=RKIND), intent(in) :: dt_transport, config_w_damp_critical_cfl, config_w_damp_rate
 
       !
       ! Local variables
@@ -6498,6 +6506,7 @@ module atm_time_integration
       real (kind=RKIND) :: kdiffu, z1, z2, z3, z4, zm, z0, zp, rayleigh_coef_inverse, visc2cam
 
       real (kind=RKIND), dimension( nVertLevels ) :: rayleigh_damp_coef
+      real (kind=RKIND) :: rhok, omegak, cflw
 
       real (kind=RKIND) :: flux3, flux4
       real (kind=RKIND) :: q_im2, q_im1, q_i, q_ip1, ua, coef3
@@ -6989,6 +6998,18 @@ module atm_time_integration
                                            rdzu(k)*(pp(k,iCell)-pp(k-1,iCell)) &
                                          - (fzm(k)*dpdz(k,iCell) + fzp(k)*dpdz(k-1,iCell)) )  ! dpdz is the buoyancy term here.
             end do
+            if( iCell == cellSolveStart) then
+              call mpas_log_write(' w cfl damping, dt, crit, rate $r $r $r ', realArgs=(/dt_transport,config_w_damp_critical_cfl,config_w_damp_rate/))
+            end if
+
+            do k=2,nVertLevels-1
+               rhok = (fzm(k)*rho_zz(k,iCell)+fzp(k)*rho_zz(k-1,iCell))
+               omegak = rw_save(k,iCell)/rhok
+               cflw = max(0.0,omegak)*dt_transport*rdzw(k)*zz(k,iCell) + min(0.0_RKIND,omegak)*dt_transport*rdzw(k+1)*zz(k+1,iCell)
+               tend_w_euler(k,iCell) = tend_w_euler(k,iCell) &
+                    - rhok*omegak*min(1.0_RKIND,max(0.0_RKIND,cflw-config_w_damp_critical_cfl))*config_w_damp_rate
+            end do
+
           end if
 
       end do

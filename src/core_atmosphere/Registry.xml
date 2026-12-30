@@ -358,6 +358,16 @@
                      description="Height MSL of top of transition zone for epssm"
                      possible_values="Positive real values"/>
 
+                <nml_option name="config_w_damp_critical_cfl" type="real" default_value="1.5" in_defaults="false"
+                     units="-"
+                     description="critical vertical courant number to activate w Rayleigh damping"
+                     possible_values="Positive real values"/>
+
+                <nml_option name="config_w_damp_rate" type="real" default_value="0.0" in_defaults="false"
+                     units="s^{-1}"
+                     description="damping rate for w Rayleigh damping, 0.0 for no damping "
+                     possible_values="0 to 1"/>
+
         </nml_record>
 
         <nml_record name="limited_area" in_defaults="true">
