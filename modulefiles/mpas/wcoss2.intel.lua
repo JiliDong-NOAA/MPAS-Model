@@ -1,28 +1,73 @@
 help([[
-This loads libraries for MPAS-Model
+loads UFS Model prerequisites on Cactus and Dogwood
 ]])
 
-whatis([===[Loads libraries for MPAS-Model ]===])
 
-prepend_path("MODULEPATH", "/apps/ops/test/spack-stack-1.6.0-nco/envs/nco-intel-19.1.3.304/install/modulefiles/Core")
-load(pathJoin("envvar", os.getenv("envvar_ver")))
-load(pathJoin("PrgEnv-intel", os.getenv("PrgEnv_intel_ver")))
-load(pathJoin("stack-intel", os.getenv("intel_ver")))
-load(pathJoin("craype", os.getenv("craype_ver")))
-load(pathJoin("stack-cray-mpich", os.getenv("cray_mpich_ver")))
-load(pathJoin("stack-python", os.getenv("python_ver") or "3.10.13"))
-load(pathJoin("cmake", os.getenv("cmake_ver")))
-prepend_path("MODULEPATH", os.getenv("modulepath_compiler"))
-prepend_path("MODULEPATH", os.getenv("modulepath_mpi"))
-load(pathJoin("jasper", os.getenv("jasper_ver")))
-load(pathJoin("zlib", os.getenv("zlib_ver")))
-load(pathJoin("libpng", os.getenv("libpng_ver")))
-load(pathJoin("parallel-netcdf", os.getenv("pnetcdf_ver")))
-load(pathJoin("parallelio", os.getenv("pio_ver")))
-load(pathJoin("wgrib2", os.getenv("wgrib2_ver")))
-setenv("Jasper_ROOT",os.getenv("modulepath_jasper"))
-setenv("NETCDF",os.getenv("modulepath_netcdf"))
-setenv("PNETCDF",os.getenv("modulepath_pnetcdf"))
-setenv("CMAKE_C_COMPILER","cc")
-setenv("CMAKE_CXX_COMPILER","CC")
-setenv("CMAKE_Fortran_COMPILER","ftn")
+-- Restore WCOSS2 core MODULEPATHs removed by `module purge`
+prepend_path("MODULEPATH", "/opt/cray/modulefiles")
+prepend_path("MODULEPATH", "/opt/cray/pe/lmod/modulefiles/core")
+prepend_path("MODULEPATH", "/opt/cray/pe/lmod/modulefiles/craype-targets/default")
+prepend_path("MODULEPATH", "/apps/prod/lmodules/sys_core")
+prepend_path("MODULEPATH", "/apps/prod/lmodules/core")
+prepend_path("MODULEPATH", "/apps/ops/prod/nco/modulefiles/core")
+
+
+-- Load base WCOSS2 / Cray PE modules wiped out by `module purge`
+load("craype-x86-rome")
+load("craype-network-ofi")
+load(pathJoin("envvar", os.getenv("envvar_ver") or "1.0"))
+
+-- First, look for libraries in "prod" space
+PrgEnv_intel_ver=os.getenv("PrgEnv_intel_ver") or "8.1.0"
+load(pathJoin("PrgEnv-intel", PrgEnv_intel_ver))
+
+intel_ver=os.getenv("intel_ver") or "19.1.3.304"
+load(pathJoin("intel", intel_ver))
+
+craype_ver=os.getenv("craype_ver") or "2.7.13"
+load(pathJoin("craype", craype_ver))
+
+cray_mpich_ver=os.getenv("cray_mpich_ver") or "8.1.12"
+load(pathJoin("cray-mpich", cray_mpich_ver))
+
+cmake_ver=os.getenv("cmake_ver") or "3.20.2"
+load(pathJoin("cmake", cmake_ver))
+
+python_ver=os.getenv("python_ver") or "3.12.0"
+load(pathJoin("python", python_ver))
+
+local ufs_modules = {
+  {["jasper"]      = "2.0.25"},
+  {["zlib"]        = "1.2.11"},
+  {["libpng"]      = "1.6.37"},
+  {["hdf5-D"]      = "1.14.0"},
+  {["netcdf-D"]    = "4.9.2"},
+  {["pio-D"]       = "2.5.10"},
+  {["esmf-D"]      = "8.8.0"},
+  {["fms-D"]       = "2024.01"},
+  {["bacio"]       = "2.4.1"},
+  {["crtm"]        = "2.4.0"},
+  {["g2"]          = "3.5.1"},
+  {["g2tmpl"]      = "1.13.0"},
+  {["ip"]          = "5.4.1"},
+  {["w3emc"]       = "2.12.0"},
+  {["gftl-shared"] = "1.6.1"},
+  {["mapl-D"]      = "2.53.0"},
+  {["pnetcdf-D"]   = "1.12.2"},
+  {["scotch"]      = "7.0.4"},
+  {["zstd"]        = "1.5.0"},
+}
+
+for i = 1, #ufs_modules do
+  for name, default_version in pairs(ufs_modules[i]) do
+    local env_version_name = string.gsub(name, "-", "_") .. "_ver"
+    load(pathJoin(name, os.getenv(env_version_name) or default_version))
+  end
+end
+
+setenv("CC", "cc")
+setenv("CXX", "CC")
+setenv("FC", "ftn")
+setenv("CMAKE_Platform", "wcoss2")
+
+whatis("Description: UFS build environment")
